@@ -190,6 +190,20 @@ html {
 	@media (min-width: 600px) {
 		padding-right: 2rem;
 	}
+
+	a {
+		color: #da22ff;
+		font-weight: bold;
+		text-decoration: none;
+		border-bottom: 1px solid transparent;
+		transition:
+			border-color 0.2s ease-in-out,
+			color 0.2s ease-in-out;
+		&:hover {
+			color: #c020e0;
+			border-bottom-color: #da22ff;
+		}
+	}
 }
 
 .about,
@@ -316,7 +330,6 @@ html {
 
 	transition: color 0.3s ease-in-out;
 }
-
 
 .formButton {
 	background-image: linear-gradient(

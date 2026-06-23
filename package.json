@@ -39,7 +39,7 @@
 		"express-rate-limit": "^8.5.2",
 		"html-minifier-terser": "^7.2.0",
 		"marked": "^16.4.2",
-		"nodemailer": "^8.0.7",
+		"nodemailer": "^9.0.1",
 		"terser": "^5.47.1",
 		"xss-filters": "^1.2.7"
 	},
