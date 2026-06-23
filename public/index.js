@@ -1,103 +1,104 @@
-// Contact form submission
-document.getElementById('contactForm').addEventListener('submit', async (e) => {
-	e.preventDefault();
-
-	const formData = {
-		name: document.getElementById('name').value,
-		email: document.getElementById('email').value,
-		subject: document.getElementById('subject').value,
-		message: document.getElementById('message').value,
-	};
-
-	const statusDiv = document.getElementById('status');
-	statusDiv.classList.remove('fade-out');
-	statusDiv.classList.remove('visible');
-
-	const formButton = document.getElementById('formButton');
-	formButton.disabled = true;
-	formButton.textContent = 'Sending...';
-
-	try {
-		const response = await fetch('/send-email', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-			},
-			body: JSON.stringify(formData),
-		});
-
-		const result = await response.json();
-
-		// ui feedback on message send
-		if (response.ok) {
-			statusDiv.classList.remove('error');
-			statusDiv.classList.add('success');
-			statusDiv.textContent = '💌 Message sent!';
-			statusDiv.classList.add('visible');
-			document.getElementById('contactForm').reset();
-			formButton.disabled = false;
-			formButton.textContent = 'Send Message';
-
-			setTimeout(() => {
-				statusDiv.classList.remove('visible');
-				setTimeout(() => {
-					statusDiv.classList.add('fade-out');
-					statusDiv.classList.remove('success');
-					statusDiv.textContent = '';
-				}, 1000);
-			}, 6000);
-		} else {
-			statusDiv.classList.remove('success');
-			statusDiv.classList.add('error');
-			statusDiv.textContent = '❌ Message failed!';
-			statusDiv.classList.add('visible');
-			formButton.disabled = false;
-			formButton.textContent = 'Send Message';
-
-			setTimeout(() => {
-				statusDiv.classList.remove('visible');
-				setTimeout(() => {
-					statusDiv.classList.add('fade-out');
-					statusDiv.classList.remove('error');
-					statusDiv.textContent = '';
-				}, 1000);
-			}, 6000);
-		}
-	} catch (error) {
-		statusDiv.textContent = 'Error sending message.';
-		statusDiv.style.color = 'red';
-	}
-});
-
-// textarea textlength
-document.addEventListener('DOMContentLoaded', () => {
+function initCharCounter() {
 	const textAreaEl = document.getElementById('message');
 	const charsLeftEl = document.getElementById('charsLeft');
 	const charCountEl = document.getElementById('charCount');
 
-	// validate/avoid runtime errors if if el ids change or are removed
-	if (!textAreaEl || !charsLeftEl) return;
+	if (!textAreaEl || !charsLeftEl) return { resetCounter: () => {} };
 
-	// don't do math on srtings
-	const totalChars = Number(textAreaEl.getAttribute("maxlength")) || 500;
+	const totalChars = Number(textAreaEl.getAttribute('maxlength')) || 500;
 
 	function updateCounter() {
-		const charsUsed = textAreaEl.textLength;
-		const charsLeft = Math.max(totalChars - charsUsed, 0);
+		const charsLeft = Math.max(totalChars - textAreaEl.textLength, 0);
 		charsLeftEl.textContent = String(charsLeft);
 
-		// warn when nearing limit...
-		charCountEl.classList.toggle('limit-near', charsLeft <= 50 && charsLeft > 0);
-		// or exceeded
+		charCountEl.classList.toggle(
+			'limit-near',
+			charsLeft <= 50 && charsLeft > 0,
+		);
 		charCountEl.classList.toggle('limit-exceeded', charsLeft <= 0);
 	}
 
-	updateCounter(); // init & render value on load
+	updateCounter();
 	textAreaEl.addEventListener('input', updateCounter);
-})
 
-// Infinite scroll for the technologies list
-document.addEventListener('DOMContentLoaded', () => {
+	return { resetCounter: updateCounter };
+}
+
+function initContactForm({ resetCounter }) {
+	document
+		.getElementById('contactForm')
+		.addEventListener('submit', async (e) => {
+			e.preventDefault();
+
+			const formData = {
+				name: document.getElementById('name').value,
+				email: document.getElementById('email').value,
+				subject: document.getElementById('subject').value,
+				message: document.getElementById('message').value,
+			};
+
+			const statusDiv = document.getElementById('status');
+			statusDiv.classList.remove('fade-out');
+			statusDiv.classList.remove('visible');
+
+			const formButton = document.getElementById('formButton');
+			formButton.disabled = true;
+			formButton.textContent = 'Sending...';
+
+			try {
+				const response = await fetch('/send-email', {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+					},
+					body: JSON.stringify(formData),
+				});
+
+				const result = await response.json();
+
+				if (response.ok) {
+					statusDiv.classList.remove('error');
+					statusDiv.classList.add('success');
+					statusDiv.textContent = '💌 Message sent!';
+					statusDiv.classList.add('visible');
+					document.getElementById('contactForm').reset();
+					resetCounter();
+					formButton.disabled = false;
+					formButton.textContent = 'Send Message';
+
+					setTimeout(() => {
+						statusDiv.classList.remove('visible');
+						setTimeout(() => {
+							statusDiv.classList.add('fade-out');
+							statusDiv.classList.remove('success');
+							statusDiv.textContent = '';
+						}, 1000);
+					}, 6000);
+				} else {
+					statusDiv.classList.remove('success');
+					statusDiv.classList.add('error');
+					statusDiv.textContent = '❌ Message failed!';
+					statusDiv.classList.add('visible');
+					formButton.disabled = false;
+					formButton.textContent = 'Send Message';
+
+					setTimeout(() => {
+						statusDiv.classList.remove('visible');
+						setTimeout(() => {
+							statusDiv.classList.add('fade-out');
+							statusDiv.classList.remove('error');
+							statusDiv.textContent = '';
+						}, 1000);
+					}, 6000);
+				}
+			} catch (error) {
+				statusDiv.textContent = 'Error sending message.';
+				statusDiv.style.color = 'red';
+			}
+		});
+}
+
+function initInfiniteScroll() {
 	const container = document.getElementById('scrollContainer');
 	const list = document.getElementById('infiniteList');
 
@@ -152,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
 				e.preventDefault();
 				container.scrollLeft += e.deltaY;
 			},
-			{ passive: true }
+			{ passive: true },
 		);
 
 		// Add touch support for mobile
@@ -161,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			(e) => {
 				container.style.scrollBehavior = 'auto';
 			},
-			{ passive: true }
+			{ passive: true },
 		);
 
 		container.addEventListener('touchend', (e) => {
@@ -171,4 +172,10 @@ document.addEventListener('DOMContentLoaded', () => {
 		// Start at the beginning of the original items
 		container.scrollLeft = 0;
 	}, 200);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+	const { resetCounter } = initCharCounter();
+	initContactForm({ resetCounter });
+	initInfiniteScroll();
 });
