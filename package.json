@@ -30,11 +30,11 @@
 		"prebuild": "npm run clean"
 	},
 	"dependencies": {
-		"body-parser": "^2.2.2",
+		"body-parser": "^2.3.0",
 		"cssnano": "^7.1.9",
 		"cssnano-preset-advanced": "^7.0.16",
 		"dotenv": "^17.4.2",
-		"ejs": "^3.1.10",
+		"ejs": "^6.0.1",
 		"express": "^5.2.1",
 		"express-rate-limit": "^8.5.2",
 		"html-minifier-terser": "^7.2.0",
