@@ -96,7 +96,7 @@ app.post('/send-email', async (req, res) => {
 
 const resumeLimiter = rateLimit({
 	windowMs: 1 * 60 * 1000, // 1 minute
-	max: 10, // limit each IP to 10 requests per windowMs
+	max: 100, // limit each IP to 100 requests per windowMs
 });
 
 app.use('/resume', resumeLimiter);
