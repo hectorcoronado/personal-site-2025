@@ -1,143 +1,105 @@
 import express from 'express';
 import nodemailer from 'nodemailer';
-import bodyParser from 'body-parser';
-import dotenv from 'dotenv';
-import rateLimit from 'express-rate-limit';
-import xssFilters from 'xss-filters';
-import fs from 'fs';
+import { rateLimit } from 'express-rate-limit';
+import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 
-dotenv.config();
+const directory = path.dirname(fileURLToPath(import.meta.url));
+const mailbox = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}$/;
+const publicDirectory = !process.argv.includes('--source') && fs.existsSync(path.join(directory, 'dist/public/index.html'))
+	? path.join(directory, 'dist/public') : path.join(directory, 'public');
 
-const app = express();
-app.set('trust proxy', 2); /* 2: number of proxies between user and server */
-const PORT = process.env.PORT || 3000;
-
-// Middleware
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
-app.use(express.static('public'));
-app.set('view engine', 'ejs');
-app.set('views', './public');
-
-// CSP (content security policy) to prevent xss attacks (along with xss-filters)
-app.use((req, res, next) => {
-	res.setHeader(
-		'Content-Security-Policy',
-		"default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src 'self' https://fonts.gstatic.com; connect-src 'self'"
-	);
-	next();
-});
-
-// Create Nodemailer transporter
-const transporter = nodemailer.createTransport({
-	service: 'gmail',
-	auth: {
-		user: process.env.EMAIL_USER,
-		pass: process.env.EMAIL_PASS,
-	},
-});
-
-// Verify transporter configuration
-transporter.verify((error, success) => {
-	if (error) {
-		console.log('Error with email configuration:', error);
-	} else {
-		console.log('Server is ready to send emails 💌');
+export function createApp({ transport, recipient, publicDir = publicDirectory, trustProxy = false } = {}) {
+	if (recipient && (!mailbox.test(recipient) || recipient.length > 254)) {
+		throw new Error('EMAIL_USER must be a single plain email address');
 	}
-});
-
-// Rate limiting, 5 requests per 15 minutes per IP
-const emailLimiter = rateLimit({
-	windowMs: 15 * 60 * 1000, // 15 minutes
-	max: 5, // limit each IP to 5 requests per windowMs
-});
-
-app.use('/send-email', emailLimiter);
-
-// Handle form submission
-app.post('/send-email', async (req, res) => {
-	let { name, email, subject, message } = req.body;
-	// Sanitize inputs to prevent xss attacks (along with CSP)
-	name = xssFilters.inHTMLData(name);
-	email = xssFilters.inHTMLData(email);
-	subject = xssFilters.inHTMLData(subject);
-	message = xssFilters.inHTMLData(message);
-
-	// Validate input, frontend validation should prevent this
-	if (!name || !email || !subject || !message) {
-		return res.status(400).json({ error: 'All fields are required' });
-	}
-
-	// Email options
-	const mailOptions = {
-		from: process.env.EMAIL_USER,
-		to: process.env.EMAIL_USER, // Send to yourself
-		replyTo: email, // User's email for easy reply
-		subject: `Contact Form: ${subject}`,
-		html: `
-            <h3>New Contact Form Submission</h3>
-            <p><strong>Name:</strong> ${name}</p>
-            <p><strong>Email:</strong> ${email}</p>
-            <p><strong>Subject:</strong> ${subject}</p>
-            <p><strong>Message:</strong></p>
-            <p>${message.replace(/\n/g, '<br>')}</p>
-        `,
-	};
-
-	try {
-		await transporter.sendMail(mailOptions);
-		res.status(200).json({ message: 'Email sent successfully' });
-	} catch (error) {
-		console.error('Error sending email:', error);
-		res.status(500).json({ error: 'Failed to send email' });
-	}
-});
-
-const resumeLimiter = rateLimit({
-	windowMs: 1 * 60 * 1000, // 1 minute
-	max: 100, // limit each IP to 100 requests per windowMs
-});
-
-app.use('/resume', resumeLimiter);
-
-app.get('/resume', (req, res) => {
-	const filePath = 'public/assets/resume.md';
-
-	fs.readFile(filePath, 'utf8', (err, data) => {
-		if (err) {
-			return res.status(404).send('Markdown file not found');
-		}
-
-		const htmlContent = marked.parse(data);
-		res.render('resume', { content: htmlContent });
+	const app = express();
+	app.disable('x-powered-by');
+	// Default does not trust visitor-supplied X-Forwarded-For. Only configure
+	// actual proxy IPs/CIDRs after verifying the deployment's proxy topology.
+	app.set('trust proxy', trustProxy);
+	app.set('view engine', 'ejs');
+	app.set('views', publicDir);
+	app.use((req, res, next) => {
+		res.set({
+			'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'",
+			'X-Content-Type-Options': 'nosniff',
+			'Referrer-Policy': 'strict-origin-when-cross-origin',
+		});
+		next();
 	});
-});
 
-const sitemapLimiter = rateLimit({
-	windowMs: 1 * 60 * 1000, // 1 minute
-	max: 60, // allow crawlers while limiting repeated filesystem reads
-});
+	const perClient = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, validate: { xForwardedForHeader: trustProxy !== false }, standardHeaders: 'draft-8', legacyHeaders: false });
+	const total = rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, keyGenerator: () => 'contact', standardHeaders: 'draft-8', legacyHeaders: false });
+	app.post('/send-email', perClient, total,
+		express.json({ limit: '8kb', inflate: false }),
+		express.urlencoded({ extended: false, limit: '8kb', parameterLimit: 10, inflate: false }),
+		async (req, res) => {
+			res.set('Cache-Control', 'no-store');
+			const body = req.body;
+			if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'Invalid form' });
+			const allowed = ['name', 'email', 'subject', 'message', 'bot-field'];
+			if (Object.keys(body).some(key => !allowed.includes(key))) return res.status(400).json({ error: 'Unexpected form field' });
+			if (body['bot-field'] !== undefined && typeof body['bot-field'] !== 'string') return res.status(400).json({ error: 'Invalid form' });
+			const success = () => req.accepts(['html', 'json']) === 'html'
+				? res.redirect(303, '/thanks/') : res.json({ message: 'Message sent' });
+			if (body['bot-field']) return success();
+			for (const [field, max] of [['name', 100], ['email', 254], ['subject', 200], ['message', 500]]) {
+				if (typeof body[field] !== 'string' || !body[field].trim() || body[field].length > max ||
+					(field !== 'message' && /[\r\n\x00-\x1f\x7f]/.test(body[field]))) {
+					return res.status(400).json({ error: 'Invalid form fields' });
+				}
+			}
+			if (!mailbox.test(body.email)) return res.status(400).json({ error: 'Invalid email address' });
+			if (!transport || !recipient) return res.status(503).json({ error: 'Contact form temporarily unavailable' });
+			try {
+				await transport.sendMail({
+					// Never derive delivery, reply, or subject headers from visitor input.
+					envelope: { from: recipient, to: [recipient] },
+					from: recipient, to: recipient, subject: 'Website contact form',
+					text: `Name: ${body.name}\nEmail: ${body.email}\nSubject: ${body.subject}\n\n${body.message}`,
+					disableFileAccess: true, disableUrlAccess: true,
+				});
+				return success();
+			} catch {
+				console.error('Contact email delivery failed');
+				return res.status(502).json({ error: 'Message could not be sent. Please try again later.' });
+			}
+		});
+	app.all('/send-email', (req, res) => res.set('Allow', 'POST').status(405).end());
+	app.use(express.static(publicDir, { dotfiles: 'deny' }));
+	// Source-mode routes; the production build contains pre-rendered pages.
+	app.get('/resume', (req, res) => {
+		const content = marked.parse(fs.readFileSync(path.join(publicDir, 'assets/resume.md'), 'utf8'));
+		res.render('resume', { content });
+	});
+	app.get('/thanks/', (req, res) => res.sendFile(path.join(publicDir, 'thanks.html')));
+	app.get('/sitemap.xml', (req, res) => res.sendFile(path.join(directory, 'sitemap.xml')));
+	app.use((req, res) => {
+		res.status(404);
+		if (fs.existsSync(path.join(publicDir, '404.html'))) return res.sendFile(path.join(publicDir, '404.html'));
+		return res.render('404');
+	});
+	app.use((error, req, res, next) => {
+		const status = [400, 413, 415].includes(error.status) ? error.status : 500;
+		res.status(status).json({ error: status === 500 ? 'Internal server error' : 'Invalid request body' });
+	});
+	return app;
+}
 
-/**
- * uncomment if x-forwarded-for error in DigitalOcean logs is present.
- * @see https://express-rate-limit.mintlify.app/guides/troubleshooting-proxy-issues
- */
-// app.get('/ip', (request, response) => {
-// 	response.send(request.ip);
-// });
-
-app.get('/sitemap.xml', sitemapLimiter, (req, res) => {
-	const sitemap = fs.readFileSync('sitemap.xml', 'utf8');
-	res.set('Content-Type', 'application/xml');
-	res.send(sitemap);
-});
-
-app.all('/{*any}', (req, res, next) => {
-	res.status(404).render('404');
-});
-
-// Start server
-app.listen(PORT, () => {
-	console.log(`Server running on http://localhost:${PORT} 🚀`);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	const recipient = process.env.EMAIL_USER;
+	const transport = recipient && process.env.EMAIL_PASS ? nodemailer.createTransport({
+		service: 'gmail',
+		auth: { user: recipient, pass: process.env.EMAIL_PASS },
+		disableFileAccess: true, disableUrlAccess: true,
+		connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
+	}) : undefined;
+	const trustProxy = process.env.TRUSTED_PROXIES ? process.env.TRUSTED_PROXIES.split(',').map(value => value.trim()) : false;
+	const server = createApp({ transport, recipient, trustProxy }).listen(Number(process.env.PORT || 3000), '0.0.0.0', () => {
+		console.log(`Website server listening on port ${server.address().port}`);
+	});
+}

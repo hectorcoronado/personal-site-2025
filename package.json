@@ -18,35 +18,28 @@
 	"license": "MIT",
 	"author": "Hector Coronado",
 	"type": "module",
-	"main": "server.js",
 	"scripts": {
-		"test": "echo \"Error: no test specified\" && exit 1",
+		"test": "npm run build && node --test",
 		"build": "node build.js",
-		"build:prod": "npm run prebuild && npm run build && cd dist && npm start",
 		"start": "node server.js",
-		"start:prod": "node server.min.js",
-		"dev": "nodemon --watch '**/*'",
-		"clean": "rm -rf dist",
-		"prebuild": "npm run clean"
+		"dev": "node --watch server.js --source",
+		"start:prod": "node dist/server.min.js",
+		"build:prod": "node dist/server.min.js"
 	},
-	"dependencies": {
-		"body-parser": "^2.3.0",
-		"cssnano": "^7.1.9",
-		"cssnano-preset-advanced": "^7.0.16",
-		"dotenv": "^17.4.2",
-		"ejs": "^6.0.1",
-		"express": "^5.2.1",
-		"express-rate-limit": "^8.5.2",
-		"html-minifier-terser": "^7.2.0",
-		"marked": "^16.4.2",
-		"nodemailer": "^9.0.1",
-		"terser": "^5.47.1",
-		"xss-filters": "^1.2.7"
+	"engines": {
+		"node": "26.13.1"
 	},
 	"devDependencies": {
-		"nodemon": "^3.1.14"
+		"cssnano": "^10.1.1",
+		"terser": "^5.51.4"
 	},
-	"nodemonConfig": {
-		"ext": "js,html,css,svg,json"
+	"main": "server.js",
+	"dependencies": {
+		"dotenv": "^18.0.10",
+		"ejs": "^6.0.1",
+		"express": "^5.3.0",
+		"express-rate-limit": "^8.7.6",
+		"marked": "^16.4.2",
+		"nodemailer": "^10.6.7"
 	}
 }

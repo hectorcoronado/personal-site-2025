@@ -26,11 +26,7 @@
 		<link
 			rel="preload"
 			href="https://fonts.googleapis.com/css2?family=Karla:wght@400;700&family=Space+Mono:wght@400;700&display=swap"
-			as="style"
-			onload="
-				this.onload = null;
-				this.rel = 'stylesheet';
-			" />
+			as="style" />
 		<noscript
 			><link
 				rel="stylesheet"
@@ -86,11 +82,7 @@
 				<section class="about" id="about">
 					<h2 class="sectionSubHeading">About Me</h2>
 					<p>
-						I'm a software engineer, I love working on challenging problems! I
-						currently work with a wonderful team at 🚀
-						<a href="https://www.cascadespace.com/">Cascade Space</a> 🛰️, where
-						I get to contribute to building out the infrastructure that will
-						take humans back to the Moon!
+						I'm a software engineer, and I love working on challenging problems!
 					</p>
 					<!-- <h2 class="sectionSubHeading">I'm looking for</h2>
 					<p>
@@ -183,7 +175,11 @@
 				</section>
 			</div>
 
-			<form class="contactForm" id="contactForm">
+			<form class="contactForm" id="contactForm" name="contact" method="POST"
+				action="/send-email">
+				<p hidden>
+					<label>Leave this empty: <input name="bot-field" /></label>
+				</p>
 				<section class="contactFormPrompt">
 					<h2 class="sectionSubHeading">Get in touch</h2>
 					<p>Have questions? Want to collaborate? Let's talk!</p>
@@ -191,7 +187,7 @@
 
 				<section class="contactFormFields">
 					<label for="name">Name</label>
-					<input class="formField" type="text" id="name" name="name" required />
+					<input class="formField" type="text" id="name" name="name" maxlength="100" required />
 
 					<label for="email">Email</label>
 					<input
@@ -199,6 +195,7 @@
 						type="email"
 						id="email"
 						name="email"
+						maxlength="254"
 						required />
 
 					<label for="subject">Subject</label>
@@ -207,6 +204,7 @@
 						type="text"
 						id="subject"
 						name="subject"
+						maxlength="200"
 						required />
 
 					<label for="message">Message</label>
@@ -224,7 +222,7 @@
 					<button id="formButton" class="formButton" type="submit">
 						Send Message
 					</button>
-					<div id="status" class="status"></div>
+					<div id="status" class="status" role="status" aria-live="polite"></div>
 				</section>
 			</form>
 		</main>

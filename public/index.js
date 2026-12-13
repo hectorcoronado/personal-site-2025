@@ -25,77 +25,36 @@ function initCharCounter() {
 }
 
 function initContactForm({ resetCounter }) {
-	document
-		.getElementById('contactForm')
-		.addEventListener('submit', async (e) => {
-			e.preventDefault();
-
-			const formData = {
-				name: document.getElementById('name').value,
-				email: document.getElementById('email').value,
-				subject: document.getElementById('subject').value,
-				message: document.getElementById('message').value,
-			};
-
-			const statusDiv = document.getElementById('status');
-			statusDiv.classList.remove('fade-out');
-			statusDiv.classList.remove('visible');
-
-			const formButton = document.getElementById('formButton');
-			formButton.disabled = true;
-			formButton.textContent = 'Sending...';
-
-			try {
-				const response = await fetch('/send-email', {
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-					},
-					body: JSON.stringify(formData),
-				});
-
-				const result = await response.json();
-
-				if (response.ok) {
-					statusDiv.classList.remove('error');
-					statusDiv.classList.add('success');
-					statusDiv.textContent = '💌 Message sent!';
-					statusDiv.classList.add('visible');
-					document.getElementById('contactForm').reset();
-					resetCounter();
-					formButton.disabled = false;
-					formButton.textContent = 'Send Message';
-
-					setTimeout(() => {
-						statusDiv.classList.remove('visible');
-						setTimeout(() => {
-							statusDiv.classList.add('fade-out');
-							statusDiv.classList.remove('success');
-							statusDiv.textContent = '';
-						}, 1000);
-					}, 6000);
-				} else {
-					statusDiv.classList.remove('success');
-					statusDiv.classList.add('error');
-					statusDiv.textContent = '❌ Message failed!';
-					statusDiv.classList.add('visible');
-					formButton.disabled = false;
-					formButton.textContent = 'Send Message';
-
-					setTimeout(() => {
-						statusDiv.classList.remove('visible');
-						setTimeout(() => {
-							statusDiv.classList.add('fade-out');
-							statusDiv.classList.remove('error');
-							statusDiv.textContent = '';
-						}, 1000);
-					}, 6000);
-				}
-			} catch (error) {
-				statusDiv.textContent = 'Error sending message.';
-				statusDiv.style.color = 'red';
-			}
-		});
+	const form = document.getElementById('contactForm');
+	if (!form) return;
+	const status = document.getElementById('status');
+	const button = document.getElementById('formButton');
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		if (button.disabled) return;
+		button.disabled = true;
+		button.textContent = 'Sending...';
+		status.classList.remove('success', 'error', 'visible', 'fade-out');
+		status.textContent = '';
+		try {
+			const response = await fetch(form.getAttribute('action'), {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+				body: new URLSearchParams(new FormData(form)).toString(),
+			});
+			if (!response.ok) throw new Error('Submission failed');
+			status.textContent = '💌 Message sent!';
+			status.classList.add('success', 'visible');
+			form.reset();
+			resetCounter();
+		} catch {
+			status.textContent = 'Message could not be sent. Please try again.';
+			status.classList.add('error', 'visible');
+		} finally {
+			button.disabled = false;
+			button.textContent = 'Send Message';
+		}
+	});
 }
 
 function initInfiniteScroll() {
